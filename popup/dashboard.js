@@ -840,11 +840,11 @@ function renderDashboard(stats, history, config, devMode, storageInfo) {
     <div class="section-title">🧪 QA Manual</div>
     <div class="qa-card">
       <div class="qa-guide">
-        <h3>Validación rápida sin entrar a un quiz real</h3>
+        <h3>Simulador de Quiz para Moodle y NetAcad</h3>
         <ul>
-          <li>Abre un escenario en la página QA propia de Study Assist.</li>
+          <li>Abre un escenario en la página QA.</li>
           <li>Quick: <strong>SHIFT</strong> para analizar; Full: activa el modo de abajo y clic en la pregunta.</li>
-          <li>Usa <strong>ALT+W</strong> para re-detectar y repetir pruebas.</li>
+          <li>Usa <strong>ALT+W</strong> para re-detectar y repetir pruebas (Quick Mode only).</li>
         </ul>
         <div class="qa-warning">
           ⚠️ <strong>Aviso:</strong> Estos escenarios utilizan la IA real para verificar el funcionamiento de la extensión. Se usa el modelo de prueba seleccionado abajo (por defecto, el más económico detectado) para minimizar el costo. Las peticiones aparecerán en el historial marcadas como <span class="badge badge-qa-manual" style="font-size:10px;">QA</span>.
