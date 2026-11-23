@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 const { __testOnlyQA } = await import("../../src/content/content.js");
-const { detectMoodleQuestions } = await import("../../src/content/modules/detection.js");
+const { detectMoodleQuestions, detectMoodleQuestion, detectVisibleQuestions } = await import("../../src/content/modules/detection.js");
+const { isQAPageUrl } = await import("../../src/background/modules/security.js");
 const { state } = await import("../../src/content/modules/state.js");
 
 describe("QA Moodle multiple-choice interactions", () => {
@@ -65,6 +66,39 @@ describe("QA Moodle multiple-choice interactions", () => {
     document.querySelector<HTMLButtonElement>("#qa-nav-prev")!.click();
     expect(radios[1].checked).toBe(true);
     expect(document.querySelector("#study-assist-qa-sandbox .qa-feedback")).toBeNull();
+  });
+
+  it("accepts the standalone Drag and Drop scenario and keeps detection stable after placement", async () => {
+    const url = `${chrome.runtime.getURL("qa/qa.html")}?scenario=moodle-drag-and-drop&fullMode=false`;
+    expect(isQAPageUrl(url)).toBe(true);
+    __testOnlyQA.injectQAScenario("moodle-drag-and-drop");
+    const before = await detectMoodleQuestion();
+    expect(before?.selectChoices).toEqual({ group1: ["router", "switch", "módem"] });
+    const gaps = Array.from(document.querySelectorAll<HTMLButtonElement>("button.drop"));
+    expect(gaps.map((gap) => gap.textContent)).toEqual(["", ""]);
+    expect(gaps.map((gap) => gap.getAttribute("aria-label"))).toEqual(["Hueco 1", "Hueco 2"]);
+    document.querySelector<HTMLButtonElement>("button.choice2")!.click();
+    gaps[1].click();
+    expect(gaps.map((gap) => gap.textContent)).toEqual(["", "switch"]);
+    expect(gaps[1].getAttribute("aria-label")).toBe("Hueco 2: switch");
+    expect(await detectMoodleQuestion()).toEqual(before);
+  });
+
+  it("lists Drag and Drop alongside existing Moodle quiz questions and detects the last slide when visible", async () => {
+    __testOnlyQA.injectQAScenario("moodle-quiz");
+    await detectMoodleQuestions();
+    expect(state.detectedQuestions.map(({ questionNumber, type }) => [questionNumber, type])).toEqual([
+      [1, "multiple-choice"], [2, "true-false"], [3, "matching"], [4, "short-answer"],
+      [5, "numerical"], [6, "select-missing-words"], [7, "select-missing-words"],
+    ]);
+    const next = document.querySelector<HTMLButtonElement>("#qa-nav-next")!;
+    for (let i = 0; i < 6; i++) next.click();
+    expect(next.disabled).toBe(true);
+    expect(document.querySelector(".qa-quiz-progress")?.textContent).toBe("Pregunta 7 de 7");
+    const dragQuestion = document.querySelector(".que.ddwtos")!;
+    dragQuestion.getBoundingClientRect = () => new DOMRect(0, 100, 250, 150);
+    expect((await detectMoodleQuestion())?.questionNumber).toBe(7);
+    expect((await detectVisibleQuestions()).map(({ questionNumber }) => questionNumber)).toEqual([7]);
   });
 
   it("allows one selection per question while preserving choices in other questions", () => {

@@ -261,6 +261,7 @@ type QAScenarioType =
   | "moodle-shortanswer"
   | "moodle-numerical"
   | "moodle-gapselect"
+  | "moodle-drag-and-drop"
   | "moodle-quiz"
   | "moodle-multi"
   | "netacad-mcq"
@@ -275,7 +276,7 @@ function getQAPageScenario(): { scenario: QAScenarioType; fullMode: boolean } | 
   const fullMode = current.searchParams.get("fullMode");
   const scenarios: QAScenarioType[] = [
     "moodle-mcq", "moodle-truefalse", "moodle-match", "moodle-shortanswer",
-    "moodle-numerical", "moodle-gapselect", "moodle-quiz", "moodle-multi",
+    "moodle-numerical", "moodle-gapselect", "moodle-drag-and-drop", "moodle-quiz", "moodle-multi",
     "netacad-mcq", "netacad-matching", "netacad-quiz",
   ];
   if ([...current.searchParams].length !== 2 || !scenario || !scenarios.includes(scenario) ||
@@ -760,13 +761,67 @@ function makeMoodleMcqOptionsSelectable(container: HTMLElement): void {
   });
 }
 
+function moodleDragAndDropMarkup(questionNumber: number): string {
+  return `
+    <div class="qa-block">
+      <h3>Pregunta ${questionNumber} — Drag and Drop</h3>
+      <p class="qa-tip">Arrastra una ficha o selecciona una ficha a un espacio faltante.</p>
+      <div class="que ddwtos">
+        <div class="info"><h3 class="no">Pregunta <span class="qno">${questionNumber}</span></h3></div>
+        <div class="qtext">Un <button type="button" class="place1 drop group1" aria-label="Hueco 1"></button>
+          dirige el tráfico entre redes y un <button type="button" class="place2 drop group1" aria-label="Hueco 2"></button>
+          conecta dispositivos dentro de una red local.</div>
+        <div class="answercontainer">
+          <span class="draghome choice1 group1 dragplaceholder" hidden>router</span>
+          <button type="button" class="draghome choice1 group1 unplaced" draggable="true" aria-pressed="false">router</button>
+          <span class="draghome choice2 group1 dragplaceholder" hidden>switch</span>
+          <button type="button" class="draghome choice2 group1 unplaced" draggable="true" aria-pressed="false">switch</button>
+          <span class="draghome choice3 group1 dragplaceholder" hidden>módem</span>
+          <button type="button" class="draghome choice3 group1 unplaced" draggable="true" aria-pressed="false">módem</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function enableQADragAndDrop(target: HTMLElement): void {
+  for (const question of target.querySelectorAll(".que.ddwtos")) {
+    const tiles = Array.from(question.querySelectorAll<HTMLButtonElement>("button.draghome"));
+    let selected: HTMLButtonElement | undefined;
+    const select = (tile?: HTMLButtonElement) => {
+      selected = tile;
+      tiles.forEach((item) => item.setAttribute("aria-pressed", String(item === tile)));
+    };
+    for (const tile of tiles) {
+      tile.addEventListener("click", () => select(selected === tile ? undefined : tile));
+      tile.addEventListener("dragstart", (event) => {
+        select(tile);
+        event.dataTransfer?.setData("text/plain", tile.textContent ?? "");
+      });
+      tile.addEventListener("dragend", () => select());
+    }
+    for (const drop of question.querySelectorAll<HTMLButtonElement>("button.drop")) {
+      const label = drop.getAttribute("aria-label");
+      const place = () => {
+        if (!selected) return;
+        const text = selected.textContent ?? "";
+        drop.textContent = text;
+        drop.setAttribute("aria-label", `${label}: ${text}`);
+        select();
+      };
+      drop.addEventListener("click", place);
+      drop.addEventListener("dragover", (event) => { if (selected) event.preventDefault(); });
+      drop.addEventListener("drop", (event) => { event.preventDefault(); place(); });
+    }
+  }
+}
+
 function injectMoodleQuiz(target: HTMLElement): void {
   target.innerHTML = `
     <div class="qa-quiz-header">
       <span class="qa-quiz-platform">🟣 Moodle — Quiz Real</span>
       <div class="qa-quiz-nav">
         <button class="qa-sandbox-nav-btn" id="qa-nav-prev" disabled>← Anterior</button>
-        <span class="qa-quiz-progress">Pregunta 1 de 6</span>
+        <span class="qa-quiz-progress">Pregunta 1 de 7</span>
         <button class="qa-sandbox-nav-btn" id="qa-nav-next">Siguiente →</button>
       </div>
     </div>
@@ -939,6 +994,9 @@ function injectMoodleQuiz(target: HTMLElement): void {
         </div>
       </div>
     </div>
+    <div class="qa-slide" data-slide="6" style="display:none">
+      ${moodleDragAndDropMarkup(7)}
+    </div>
   `;
 
   attachQANavigation(target);
@@ -1096,6 +1154,8 @@ function injectQAScenario(scenario: QAScenarioType): void {
     injectMoodleNumerical(content);
   } else if (scenario === "moodle-gapselect") {
     injectMoodleGapSelect(content);
+  } else if (scenario === "moodle-drag-and-drop") {
+    content.innerHTML = moodleDragAndDropMarkup(1);
   } else if (scenario === "netacad-mcq") {
     injectNetAcadMcq(content);
   } else if (scenario === "moodle-match") {
@@ -1112,6 +1172,10 @@ function injectQAScenario(scenario: QAScenarioType): void {
 
   if (["moodle-mcq", "moodle-quiz", "moodle-multi"].includes(scenario)) {
     makeMoodleMcqOptionsSelectable(content);
+  }
+
+  if (scenario === "moodle-drag-and-drop" || scenario === "moodle-quiz") {
+    enableQADragAndDrop(content);
   }
 
   (document.getElementById("qa-root") ?? document.body).appendChild(wrapper);

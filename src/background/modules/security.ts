@@ -13,7 +13,7 @@ export function isQAPageUrl(value: string): boolean {
     const fullMode = url.searchParams.get("fullMode");
     const allowedScenarios = new Set([
       "moodle-mcq", "moodle-truefalse", "moodle-match", "moodle-shortanswer",
-      "moodle-numerical", "moodle-gapselect", "moodle-quiz", "moodle-multi",
+      "moodle-numerical", "moodle-gapselect", "moodle-drag-and-drop", "moodle-quiz", "moodle-multi",
       "netacad-mcq", "netacad-matching", "netacad-quiz",
     ]);
     return [...url.searchParams].length === 2 && scenario !== null && allowedScenarios.has(scenario) &&

@@ -98,6 +98,29 @@ body {
   cursor: pointer;
 }
 
+#study-assist-qa-sandbox .ddwtos .drop {
+  min-width: 6rem;
+  min-height: 2rem;
+  padding: 2px 8px;
+  border: 1px dashed #64748b;
+  border-radius: 5px;
+  background: #f8fafc;
+  color: inherit;
+  font: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+#study-assist-qa-sandbox .ddwtos .drop:not(:empty),
+#study-assist-qa-sandbox .ddwtos .draghome[aria-pressed="true"] {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+#study-assist-qa-sandbox .ddwtos .answercontainer {
+  margin-top: 10px;
+}
+
 #study-assist-qa-sandbox .qa-block,
 #study-assist-qa-sandbox .que {
   min-width: 0;

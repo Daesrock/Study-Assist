@@ -5,7 +5,7 @@ Study Assist is a Chromium (Manifest V3) browser extension that uses AI to detec
 ## Supported Platforms
 
 - **NetAcad (Cisco Networking Academy)** — Deep Shadow DOM detection, including MCQ and matching (drag-and-drop style and dropdown-style matching views)
-- **Moodle** — Multichoice, true/false, matching, short answer, numerical, and select missing words detection, with automatic course context extraction
+- **Moodle** — Multichoice, true/false, matching, short answer, numerical, select missing words detection and drag and drop with automatic course context extraction
 
 ## TODO — Moodle question types not yet implemented
 
@@ -15,7 +15,6 @@ The following Moodle question types are recognised by the platform but not yet d
 - **Calculated** — Numeric questions with randomised variable substitution
 - **Calculated Multichoice** — Multichoice variant with calculated/randomised values
 - **Calculated Simple** — Simplified version of Calculated
-- **Drag and Drop into Text** — Words/phrases dragged into gaps in a paragraph
 - **Embedded Answers (Cloze)** — Mixed-format question with inline sub-questions (MCQ, short-answer, numeric) embedded in the question body
 - **Random Short-Answer Matching** — Matching table built from randomly selected short-answer question pool
 - **Ordering** — Drag items into the correct sequential order
@@ -92,7 +91,7 @@ Gateways that require extra headers (e.g. OpenCode Go's `x-opencode-session`) ge
 
 ## Manual QA (Dashboard)
 
-The dashboard includes a **QA Manual** section to inject test scenarios into `https://example.com`:
+The dashboard includes a **QA Manual** section to open test scenarios in the extension's local QA sandbox:
 
 **Moodle**
 
@@ -101,8 +100,9 @@ The dashboard includes a **QA Manual** section to inject test scenarios into `ht
 - Moodle Matching — dropdown-style matching pairs
 - Moodle Short Answer — free-text response question
 - Moodle Numerical — numeric answer question
-- Moodle Gap Select — select missing words (gap-fill)
-- Moodle Quiz — combined multi-question page
+- Moodle Gap Select — select missing words from dropdowns
+- Moodle Drag and Drop — drag words into gaps in the text
+- Moodle Quiz Real — seven questions, including both Gap Select and Drag and Drop
 
 **NetAcad**
 

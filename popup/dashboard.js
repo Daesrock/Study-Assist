@@ -876,6 +876,7 @@ function renderDashboard(stats, history, config, devMode, storageInfo) {
           <button class="btn" id="qa-moodle-shortanswer-btn">Short Answer</button>
           <button class="btn" id="qa-moodle-numerical-btn">Numerical</button>
           <button class="btn" id="qa-moodle-gapselect-btn">Gap Select</button>
+          <button class="btn" id="qa-moodle-drag-and-drop-btn">Drag and Drop</button>
           <button class="btn" id="qa-moodle-multi-btn">Multi</button>
           <button class="btn btn-accent" id="qa-moodle-quiz-btn">Quiz Real</button>
         </div>
@@ -1275,6 +1276,10 @@ function bindDynamicEvents(history, devMode) {
       runQAScenario("moodle-gapselect"),
     );
   }
+
+  document.getElementById("qa-moodle-drag-and-drop-btn")?.addEventListener("click", () =>
+    runQAScenario("moodle-drag-and-drop"),
+  );
 
   const qaMoodleMultiBtn = document.getElementById("qa-moodle-multi-btn");
   if (qaMoodleMultiBtn) {
