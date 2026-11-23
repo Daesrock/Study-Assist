@@ -214,11 +214,11 @@ export async function detectQuestionsOnPage(retryCount: number = 0): Promise<Det
  * Detect Moodle quiz questions
  * Moodle uses standard HTML with classes like .que.multichoice
  */
+const MOODLE_QUESTION_SELECTOR =
+  ".que.multichoice, .que.truefalse, .que.match, .que.shortanswer, .que.numerical, .que.gapselect, .que.ddwtos";
+
 export async function detectMoodleQuestions(): Promise<void> {
-  // Look for Moodle question containers (all supported types)
-  const moodleQuestions = document.querySelectorAll(
-    ".que.multichoice, .que.truefalse, .que.match, .que.shortanswer, .que.numerical, .que.gapselect",
-  );
+  const moodleQuestions = document.querySelectorAll(MOODLE_QUESTION_SELECTOR);
 
   if (moodleQuestions.length === 0) {
     return;
@@ -243,8 +243,8 @@ export async function detectMoodleQuestions(): Promise<void> {
         questionData.id = `moodle-q-${index}`;
         state.detectedQuestions.push(questionData);
       }
-    } else if (questionEl.classList.contains("gapselect")) {
-      const questionData = await extractMoodleSelectMissingWords(questionEl);
+    } else if (questionEl.matches(".gapselect, .ddwtos")) {
+      const questionData = await extractMoodleQuestionFromElement(questionEl);
       if (questionData) {
         questionData.id = `moodle-q-${index}`;
         state.detectedQuestions.push(questionData);
@@ -1007,7 +1007,7 @@ export function frameHasQuizContent(): boolean {
 
   // Moodle detection - look for quiz question containers
   const moodleQuestions = document.querySelectorAll(
-    ".que.multichoice, .que.truefalse, .que.shortanswer, .que.numerical, .que.essay, .que.match, .que.gapselect",
+    `${MOODLE_QUESTION_SELECTOR}, .que.essay`,
   );
   if (moodleQuestions.length > 0) {
     return true;
@@ -1291,10 +1291,7 @@ export async function detectVisibleQuestion(): Promise<DetectedQuestion | null> 
  * @returns The detected question or null
  */
 export async function detectMoodleQuestion(): Promise<DetectedQuestion | null> {
-  // Look for Moodle question containers (all supported types)
-  const moodleQuestions = document.querySelectorAll(
-    ".que.multichoice, .que.truefalse, .que.match, .que.shortanswer, .que.numerical, .que.gapselect",
-  );
+  const moodleQuestions = document.querySelectorAll(MOODLE_QUESTION_SELECTOR);
 
   if (moodleQuestions.length === 0) {
     return null;
@@ -1350,6 +1347,9 @@ export async function extractMoodleQuestionFromElement(
   if (questionEl.classList.contains("numerical")) {
     return await extractMoodleShortAnswerQuestion(questionEl, "numerical");
   }
+  if (questionEl.classList.contains("ddwtos")) {
+    return extractMoodleDragAndDrop(questionEl);
+  }
   if (questionEl.classList.contains("gapselect")) {
     return await extractMoodleSelectMissingWords(questionEl);
   }
@@ -1363,9 +1363,7 @@ export async function extractMoodleQuestionFromElement(
  * Returns an empty array when none are visible.
  */
 export async function detectVisibleQuestions(): Promise<DetectedQuestion[]> {
-  const moodleQuestions = document.querySelectorAll(
-    ".que.multichoice, .que.truefalse, .que.match, .que.shortanswer, .que.numerical, .que.gapselect",
-  );
+  const moodleQuestions = document.querySelectorAll(MOODLE_QUESTION_SELECTOR);
 
   if (moodleQuestions.length === 0) {
     return [];
@@ -1855,6 +1853,64 @@ async function extractMoodleSelectMissingWords(
     platform: "moodle",
     confidence: 95,
     courseName,
+    selectGaps,
+    selectChoices,
+  };
+}
+
+function extractMoodleDragAndDrop(questionEl: Element): DetectedQuestion | null {
+  const qtext = questionEl.querySelector(".qtext");
+  if (!qtext) return null;
+
+  const classNumber = (element: Element, prefix: string) =>
+    Array.from(element.classList).find((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)));
+  const choicesByGroup = new Map<string, Map<string, string>>();
+  // Moodle retains the bank placeholder after its draggable tile is placed.
+  for (const choice of questionEl.querySelectorAll(".answercontainer .draghome")) {
+    const group = classNumber(choice, "group");
+    const id = classNumber(choice, "choice");
+    const text = choice.textContent?.replace(/\s+/g, " ").trim();
+    if (!group || !id || !text) continue;
+    if (!choicesByGroup.has(group)) choicesByGroup.set(group, new Map());
+    const choices = choicesByGroup.get(group)!;
+    if (!choices.has(id)) choices.set(id, text);
+  }
+
+  const clone = qtext.cloneNode(true) as Element;
+  clone.querySelectorAll(".draghome.placed, .accesshide").forEach((element) => element.remove());
+  const selectGaps: SelectGap[] = [];
+  const selectChoices: Record<string, string[]> = {};
+  const seen = new Set<number>();
+  for (const drop of clone.querySelectorAll(".drop")) {
+    const index = Number(classNumber(drop, "place")?.slice("place".length));
+    const groupId = classNumber(drop, "group");
+    const choices = groupId && choicesByGroup.get(groupId);
+    if (!Number.isSafeInteger(index) || index < 1 || seen.has(index) || !groupId || !choices) return null;
+    seen.add(index);
+    selectChoices[groupId] = [...choices.values()];
+    drop.replaceWith(`[[${index}]]`);
+    selectGaps.push({ index, groupId, leftContext: "", rightContext: "" });
+  }
+  if (!selectGaps.length) return null;
+
+  const text = (clone.textContent ?? "").replace(/\s+/g, " ").trim();
+  for (const gap of selectGaps) {
+    const marker = `[[${gap.index}]]`;
+    const pos = text.indexOf(marker);
+    gap.leftContext = text.slice(0, pos).slice(-60).trim();
+    gap.rightContext = text.slice(pos + marker.length, pos + marker.length + 60).trim();
+  }
+  const questionNumber = parseInt(questionEl.querySelector(".qno")?.textContent?.trim() || "1");
+  return {
+    id: `moodle-q-${questionNumber}`,
+    type: "select-missing-words",
+    text,
+    options: [],
+    element: questionEl,
+    questionNumber,
+    platform: "moodle",
+    confidence: 95,
+    courseName: extractMoodleCourseName(),
     selectGaps,
     selectChoices,
   };
